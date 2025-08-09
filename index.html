@@ -1,0 +1,1800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Puzzle Box Game - 100 Levels</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #1a2a6c);
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* HUD Elements */
+        .hud-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(5px);
+        }
+
+        .hud-left, .hud-right {
+            display: flex;
+            gap: 15px;
+        }
+
+        .hud-element {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .hud-icon {
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .bar-container {
+            width: 100px;
+            height: 12px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            border-radius: 6px;
+            transition: width 0.3s ease;
+        }
+
+        .health-bar { background: linear-gradient(90deg, #ff4d4d, #ff1a1a); }
+        .stamina-bar { background: linear-gradient(90deg, #4dff88, #00cc44); }
+        .mana-bar { background: linear-gradient(90deg, #4d88ff, #0066ff); }
+        .xp-bar { background: linear-gradient(90deg, #ffcc00, #ff9900); }
+
+        .minimap {
+            width: 150px;
+            height: 150px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid #444;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .minimap-player {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #ffcc00;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 10px #ffcc00;
+        }
+
+        .objective-marker {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: #ff3366;
+            border-radius: 50%;
+            top: 30%;
+            left: 70%;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.5); opacity: 0.7; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* Game Container */
+        .game-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            margin-top: 80px;
+        }
+
+        .level-info {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .level-title {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+        }
+
+        .level-description {
+            font-size: 1.2rem;
+            max-width: 600px;
+            margin-bottom: 20px;
+        }
+
+        .puzzle-container {
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            width: 100%;
+            max-width: 800px;
+            min-height: 400px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Puzzle Styles */
+        .button-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .puzzle-button {
+            width: 100px;
+            height: 100px;
+            background: linear-gradient(145deg, #444, #222);
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .puzzle-button:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
+            background: linear-gradient(145deg, #555, #333);
+        }
+
+        .puzzle-button.correct {
+            background: linear-gradient(145deg, #4CAF50, #2E7D32);
+            animation: correctPulse 0.5s;
+        }
+
+        .puzzle-button.incorrect {
+            background: linear-gradient(145deg, #F44336, #C62828);
+            animation: shake 0.5s;
+        }
+
+        @keyframes correctPulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        .memory-card {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(145deg, #444, #222);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            transform-style: preserve-3d;
+            position: relative;
+        }
+
+        .memory-card.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .memory-card-front, .memory-card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+        }
+
+        .memory-card-back {
+            background: linear-gradient(145deg, #555, #333);
+            transform: rotateY(180deg);
+        }
+
+        .slider-container {
+            width: 100%;
+            margin: 20px 0;
+        }
+
+        .slider {
+            width: 100%;
+            height: 10px;
+            border-radius: 5px;
+            background: #333;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 25px;
+            height: 25px;
+            border-radius: 50%;
+            background: #ffcc00;
+            cursor: pointer;
+        }
+
+        .slider::-moz-range-thumb {
+            width: 25px;
+            height: 25px;
+            border-radius: 50%;
+            background: #ffcc00;
+            cursor: pointer;
+        }
+
+        .slider-value {
+            text-align: center;
+            margin-top: 10px;
+            font-size: 1.5rem;
+        }
+
+        .drag-container {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            margin: 20px 0;
+        }
+
+        .drag-item, .drop-zone {
+            width: 100px;
+            height: 100px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+        }
+
+        .drag-item {
+            background: linear-gradient(145deg, #555, #333);
+            cursor: grab;
+            transition: all 0.3s ease;
+        }
+
+        .drag-item:active {
+            cursor: grabbing;
+        }
+
+        .drop-zone {
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px dashed #555;
+        }
+
+        .drop-zone.hover {
+            background: rgba(255, 204, 0, 0.2);
+            border-color: #ffcc00;
+        }
+
+        .drop-zone.correct {
+            background: rgba(76, 175, 80, 0.3);
+            border-color: #4CAF50;
+        }
+
+        .math-problem {
+            font-size: 2rem;
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        .answer-input {
+            padding: 10px 15px;
+            font-size: 1.5rem;
+            border-radius: 8px;
+            border: 2px solid #555;
+            background: rgba(0, 0, 0, 0.5);
+            color: white;
+            text-align: center;
+            width: 150px;
+        }
+
+        .word-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 5px;
+            margin: 20px 0;
+        }
+
+        .word-cell {
+            width: 50px;
+            height: 50px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid #555;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .word-cell:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .word-cell.selected {
+            background: rgba(255, 204, 0, 0.3);
+            border-color: #ffcc00;
+        }
+
+        .color-picker {
+            display: flex;
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .color-option {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 3px solid transparent;
+        }
+
+        .color-option:hover {
+            transform: scale(1.1);
+        }
+
+        .color-option.selected {
+            border-color: white;
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.5);
+        }
+
+        .timer-bar {
+            width: 100%;
+            height: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+
+        .timer-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4CAF50, #2E7D32);
+            transition: width 0.1s linear;
+        }
+
+        .logic-options {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin: 20px 0;
+            width: 100%;
+        }
+
+        .logic-option {
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
+        .logic-option:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .logic-option.selected {
+            background: rgba(255, 204, 0, 0.3);
+            border: 2px solid #ffcc00;
+        }
+
+        /* Controls */
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            background: linear-gradient(145deg, #444, #222);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn:hover {
+            background: linear-gradient(145deg, #555, #333);
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+        }
+
+        .btn-primary {
+            background: linear-gradient(145deg, #ffcc00, #ff9900);
+            color: #333;
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(145deg, #ffdd33, #ffaa00);
+        }
+
+        /* Notification */
+        .notification {
+            position: fixed;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            z-index: 2000;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .notification.show {
+            opacity: 1;
+        }
+
+        /* Level Selector */
+        .level-selector {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 3000;
+            overflow-y: auto;
+        }
+
+        .level-grid {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 15px;
+            max-width: 1000px;
+            margin: 20px;
+        }
+
+        .level-box {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(145deg, #444, #222);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .level-box:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
+            background: linear-gradient(145deg, #555, #333);
+        }
+
+        .level-box.completed {
+            background: linear-gradient(145deg, #4CAF50, #2E7D32);
+        }
+
+        .level-box.current {
+            background: linear-gradient(145deg, #ffcc00, #ff9900);
+            color: #333;
+        }
+
+        /* Sound Controls */
+        .sound-controls {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 1000;
+        }
+
+        .sound-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.7);
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+        .sound-btn:hover {
+            background: rgba(0, 0, 0, 0.9);
+            transform: scale(1.1);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .hud-container {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .level-grid {
+                grid-template-columns: repeat(5, 1fr);
+            }
+            
+            .puzzle-container {
+                padding: 20px;
+            }
+            
+            .button-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .puzzle-button {
+                width: 80px;
+                height: 80px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- HUD Elements -->
+    <div class="hud-container">
+        <div class="hud-left">
+            <div class="hud-element">
+                <div class="hud-icon">❤️</div>
+                <div class="bar-container">
+                    <div class="bar-fill health-bar" id="health-bar" style="width: 100%;"></div>
+                </div>
+                <span id="health-text">100</span>
+            </div>
+            
+            <div class="hud-element">
+                <div class="hud-icon">⚡</div>
+                <div class="bar-container">
+                    <div class="bar-fill stamina-bar" id="stamina-bar" style="width: 100%;"></div>
+                </div>
+                <span id="stamina-text">100</span>
+            </div>
+            
+            <div class="hud-element">
+                <div class="hud-icon">✨</div>
+                <div class="bar-container">
+                    <div class="bar-fill mana-bar" id="mana-bar" style="width: 100%;"></div>
+                </div>
+                <span id="mana-text">100</span>
+            </div>
+            
+            <div class="hud-element">
+                <div class="hud-icon">⭐</div>
+                <div class="bar-container">
+                    <div class="bar-fill xp-bar" id="xp-bar" style="width: 0%;"></div>
+                </div>
+                <span id="level-text">Lvl 1</span>
+            </div>
+        </div>
+        
+        <div class="hud-right">
+            <div class="hud-element">
+                <div class="minimap">
+                    <div class="minimap-player"></div>
+                    <div class="objective-marker"></div>
+                </div>
+            </div>
+            
+            <div class="hud-element">
+                <div class="hud-icon">🎯</div>
+                <span id="objective-text">Complete the puzzle</span>
+            </div>
+            
+            <div class="hud-element">
+                <div class="hud-icon">🔊</div>
+                <span id="sound-status">Sound: ON</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Container -->
+    <div class="game-container">
+        <div class="level-info">
+            <h1 class="level-title" id="level-title">Level 1: Button Sequence</h1>
+            <p class="level-description" id="level-description">Press the buttons in the correct sequence: 1, 2, 3</p>
+        </div>
+        
+        <div class="puzzle-container" id="puzzle-container">
+            <!-- Puzzle content will be dynamically generated -->
+        </div>
+        
+        <div class="controls">
+            <button class="btn" id="hint-btn">💡 Hint</button>
+            <button class="btn" id="reset-btn">🔄 Reset</button>
+            <button class="btn btn-primary" id="next-btn" style="display: none;">➡️ Next Level</button>
+            <button class="btn" id="menu-btn">📋 Level Select</button>
+        </div>
+    </div>
+
+    <!-- Notification -->
+    <div class="notification" id="notification"></div>
+
+    <!-- Level Selector -->
+    <div class="level-selector" id="level-selector">
+        <h2 style="margin-bottom: 20px;">Select Level</h2>
+        <div class="level-grid" id="level-grid">
+            <!-- Level boxes will be generated here -->
+        </div>
+        <button class="btn btn-primary" id="close-menu-btn">Close</button>
+    </div>
+
+    <!-- Sound Controls -->
+    <div class="sound-controls">
+        <button class="sound-btn" id="toggle-sound">🔊</button>
+        <button class="sound-btn" id="toggle-speech">🗣️</button>
+    </div>
+
+    <!-- Audio Files -->
+    <audio id="correct-sound" src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBSuBzvLZiTYIG2m98OScTgwOUarm7blmFgU7k9n1unEiBC13yO/eizEIHWq+8+OWT" preload="auto"></audio>
+    <audio id="incorrect-sound" src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBSuBzvLZiTYIG2m98OScTgwOUarm7blmFgU7k9n1unEiBC13yO/eizEIHWq+8+OWT" preload="auto"></audio>
+    <audio id="complete-sound" src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBSuBzvLZiTYIG2m98OScTgwOUarm7blmFgU7k9n1unEiBC13yO/eizEIHWq+8+OWT" preload="auto"></audio>
+    <audio id="background-music" src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBSuBzvLZiTYIG2m98OScTgwOUarm7blmFgU7k9n1unEiBC13yO/eizEIHWq+8+OWT" preload="auto" loop></audio>
+
+    <script>
+        // Game State
+        let currentLevel = 1;
+        let soundEnabled = true;
+        let speechEnabled = true;
+        let completedLevels = [];
+        let gameState = {
+            health: 100,
+            stamina: 100,
+            mana: 100,
+            xp: 0,
+            level: 1
+        };
+
+        // DOM Elements
+        const puzzleContainer = document.getElementById('puzzle-container');
+        const levelTitle = document.getElementById('level-title');
+        const levelDescription = document.getElementById('level-description');
+        const notification = document.getElementById('notification');
+        const levelSelector = document.getElementById('level-selector');
+        const levelGrid = document.getElementById('level-grid');
+        const nextBtn = document.getElementById('next-btn');
+        const hintBtn = document.getElementById('hint-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const menuBtn = document.getElementById('menu-btn');
+        const closeMenuBtn = document.getElementById('close-menu-btn');
+        const toggleSoundBtn = document.getElementById('toggle-sound');
+        const toggleSpeechBtn = document.getElementById('toggle-speech');
+        const soundStatus = document.getElementById('sound-status');
+        const objectiveText = document.getElementById('objective-text');
+        
+        // Audio Elements
+        const correctSound = document.getElementById('correct-sound');
+        const incorrectSound = document.getElementById('incorrect-sound');
+        const completeSound = document.getElementById('complete-sound');
+        const backgroundMusic = document.getElementById('background-music');
+
+        // Level Configurations
+        const levels = [
+            // Level 1-10: Button Sequence
+            { type: 'sequence', title: "Level 1: Button Sequence", description: "Press the buttons in the correct sequence: 1, 2, 3", params: { sequence: [1, 2, 3], buttons: 3 } },
+            { type: 'sequence', title: "Level 2: Longer Sequence", description: "Press the buttons in the correct sequence: 1, 3, 2, 4", params: { sequence: [1, 3, 2, 4], buttons: 4 } },
+            { type: 'sequence', title: "Level 3: Color Sequence", description: "Press the buttons in the correct sequence: Red, Blue, Green", params: { sequence: ['🔴', '🔵', '🟢'], buttons: 3 } },
+            { type: 'sequence', title: "Level 4: Symbol Sequence", description: "Press the buttons in the correct sequence: ★, ◆, ●", params: { sequence: ['★', '◆', '●'], buttons: 3 } },
+            { type: 'sequence', title: "Level 5: Complex Sequence", description: "Press the buttons in the correct sequence: 1, 3, 5, 2, 4", params: { sequence: [1, 3, 5, 2, 4], buttons: 5 } },
+            { type: 'sequence', title: "Level 6: Reverse Sequence", description: "Press the buttons in reverse order: 5, 4, 3, 2, 1", params: { sequence: [5, 4, 3, 2, 1], buttons: 5 } },
+            { type: 'sequence', title: "Level 7: Mixed Sequence", description: "Press the buttons in the correct sequence: A, 1, B, 2", params: { sequence: ['A', 1, 'B', 2], buttons: 4 } },
+            { type: 'sequence', title: "Level 8: Long Sequence", description: "Press the buttons in the correct sequence: 1, 2, 3, 4, 5, 6", params: { sequence: [1, 2, 3, 4, 5, 6], buttons: 6 } },
+            { type: 'sequence', title: "Level 9: Emoji Sequence", description: "Press the buttons in the correct sequence: 😊, 😂, ❤️, 👍", params: { sequence: ['😊', '😂', '❤️', '👍'], buttons: 4 } },
+            { type: 'sequence', title: "Level 10: Number Pattern", description: "Press the buttons in the correct sequence: 2, 4, 6, 8, 10", params: { sequence: [2, 4, 6, 8, 10], buttons: 5 } },
+            
+            // Level 11-20: Memory Match
+            { type: 'memory', title: "Level 11: Memory Match", description: "Find all matching pairs of symbols", params: { pairs: 3, symbols: ['🍎', '🍌', '🍒'] } },
+            { type: 'memory', title: "Level 12: More Pairs", description: "Find all matching pairs of symbols", params: { pairs: 4, symbols: ['🍎', '🍌', '🍒', '🍇'] } },
+            { type: 'memory', title: "Level 13: Fruit Memory", description: "Find all matching pairs of fruits", params: { pairs: 5, symbols: ['🍎', '🍌', '🍒', '🍇', '🍊'] } },
+            { type: 'memory', title: "Level 14: Animal Memory", description: "Find all matching pairs of animals", params: { pairs: 4, symbols: ['🐶', '🐱', '🐭', '🐹'] } },
+            { type: 'memory', title: "Level 15: Emoji Memory", description: "Find all matching pairs of emojis", params: { pairs: 6, symbols: ['😊', '😂', '❤️', '👍', '👏', '🎉'] } },
+            { type: 'memory', title: "Level 16: Shape Memory", description: "Find all matching pairs of shapes", params: { pairs: 5, symbols: ['🔴', '🔵', '🟡', '🟢', '🟣'] } },
+            { type: 'memory', title: "Level 17: Vehicle Memory", description: "Find all matching pairs of vehicles", params: { pairs: 4, symbols: ['🚗', '🚕', '🚙', '🚌'] } },
+            { type: 'memory', title: "Level 18: Food Memory", description: "Find all matching pairs of food", params: { pairs: 6, symbols: ['🍕', '🍔', '🍟', '🌭', '🍿', '🍩'] } },
+            { type: 'memory', title: "Level 19: Sport Memory", description: "Find all matching pairs of sports", params: { pairs: 5, symbols: ['⚽', '🏀', '🏈', '⚾', '🎾'] } },
+            { type: 'memory', title: "Level 20: Tool Memory", description: "Find all matching pairs of tools", params: { pairs: 4, symbols: ['🔧', '🔨', '⚒️', '🛠️'] } },
+            
+            // Level 21-30: Math Problems
+            { type: 'math', title: "Level 21: Simple Addition", description: "Solve the math problem", params: { problem: "5 + 3", answer: 8 } },
+            { type: 'math', title: "Level 22: Simple Subtraction", description: "Solve the math problem", params: { problem: "10 - 4", answer: 6 } },
+            { type: 'math', title: "Level 23: Simple Multiplication", description: "Solve the math problem", params: { problem: "3 × 4", answer: 12 } },
+            { type: 'math', title: "Level 24: Simple Division", description: "Solve the math problem", params: { problem: "20 ÷ 5", answer: 4 } },
+            { type: 'math', title: "Level 25: Mixed Operations", description: "Solve the math problem", params: { problem: "2 + 3 × 4", answer: 14 } },
+            { type: 'math', title: "Level 26: Two-Digit Addition", description: "Solve the math problem", params: { problem: "15 + 27", answer: 42 } },
+            { type: 'math', title: "Level 27: Two-Digit Subtraction", description: "Solve the math problem", params: { problem: "50 - 23", answer: 27 } },
+            { type: 'math', title: "Level 28: Two-Digit Multiplication", description: "Solve the math problem", params: { problem: "12 × 5", answer: 60 } },
+            { type: 'math', title: "Level 29: Two-Digit Division", description: "Solve the math problem", params: { problem: "100 ÷ 4", answer: 25 } },
+            { type: 'math', title: "Level 30: Complex Equation", description: "Solve the math problem", params: { problem: "(5 + 3) × 2 - 6", answer: 10 } },
+            
+            // Level 31-40: Word Puzzles
+            { type: 'word', title: "Level 31: Unscramble Word", description: "Unscramble the word: HLELO", params: { word: "HELLO", scrambled: "HLELO" } },
+            { type: 'word', title: "Level 32: Unscramble Word", description: "Unscramble the word: WOLRD", params: { word: "WORLD", scrambled: "WOLRD" } },
+            { type: 'word', title: "Level 33: Unscramble Word", description: "Unscramble the word: PUZZLE", params: { word: "PUZZLE", scrambled: "ZPUZLE" } },
+            { type: 'word', title: "Level 34: Unscramble Word", description: "Unscramble the word: GAMING", params: { word: "GAMING", scrambled: "GIMNAG" } },
+            { type: 'word', title: "Level 35: Unscramble Word", description: "Unscramble the word: CHALLENGE", params: { word: "CHALLENGE", scrambled: "LENGCHAE" } },
+            { type: 'word', title: "Level 36: Word Search", description: "Find the word: CAT", params: { word: "CAT", grid: ['C', 'A', 'T', 'D', 'O', 'G'] } },
+            { type: 'word', title: "Level 37: Word Search", description: "Find the word: DOG", params: { word: "DOG", grid: ['C', 'A', 'T', 'D', 'O', 'G'] } },
+            { type: 'word', title: "Level 38: Word Search", description: "Find the word: BIRD", params: { word: "BIRD", grid: ['B', 'I', 'R', 'D', 'F', 'I', 'S', 'H'] } },
+            { type: 'word', title: "Level 39: Word Search", description: "Find the word: FISH", params: { word: "FISH", grid: ['B', 'I', 'R', 'D', 'F', 'I', 'S', 'H'] } },
+            { type: 'word', title: "Level 40: Word Search", description: "Find the word: TREE", params: { word: "TREE", grid: ['T', 'R', 'E', 'E', 'P', 'L', 'A', 'N', 'T'] } },
+            
+            // Level 41-50: Pattern Matching
+            { type: 'pattern', title: "Level 41: Simple Pattern", description: "Recreate the pattern shown above", params: { pattern: [[true, false], [false, true]] } },
+            { type: 'pattern', title: "Level 42: Larger Pattern", description: "Recreate the pattern shown above", params: { pattern: [[true, false, true], [false, true, false], [true, false, true]] } },
+            { type: 'pattern', title: "Level 43: Diagonal Pattern", description: "Recreate the pattern shown above", params: { pattern: [[true, false, false], [false, true, false], [false, false, true]] } },
+            { type: 'pattern', title: "Level 44: Cross Pattern", description: "Recreate the pattern shown above", params: { pattern: [[false, true, false], [true, true, true], [false, true, false]] } },
+            { type: 'pattern', title: "Level 45: Frame Pattern", description: "Recreate the pattern shown above", params: { pattern: [[true, true, true], [true, false, true], [true, true, true]] } },
+            { type: 'pattern', title: "Level 46: Diamond Pattern", description: "Recreate the pattern shown above", params: { pattern: [[false, true, false], [true, true, true], [false, true, false]] } },
+            { type: 'pattern', title: "Level 47: Checkerboard", description: "Recreate the pattern shown above", params: { pattern: [[true, false, true, false], [false, true, false, true], [true, false, true, false], [false, true, false, true]] } },
+            { type: 'pattern', title: "Level 48: Corner Pattern", description: "Recreate the pattern shown above", params: { pattern: [[true, true, false], [true, false, false], [false, false, false]] } },
+            { type: 'pattern', title: "Level 49: Triangle Pattern", description: "Recreate the pattern shown above", params: { pattern: [[true, false, false], [true, true, false], [true, true, true]] } },
+            { type: 'pattern', title: "Level 50: Complex Pattern", description: "Recreate the pattern shown above", params: { pattern: [[true, false, true, false], [false, true, false, true], [true, false, true, false], [false, true, false, true]] } },
+            
+            // Level 51-60: Slider Puzzles
+            { type: 'slider', title: "Level 51: Precision Slider", description: "Adjust the slider to the exact value shown", params: { target: 50 } },
+            { type: 'slider', title: "Level 52: Higher Target", description: "Adjust the slider to the exact value shown", params: { target: 75 } },
+            { type: 'slider', title: "Level 53: Lower Target", description: "Adjust the slider to the exact value shown", params: { target: 25 } },
+            { type: 'slider', title: "Level 54: Extreme Target", description: "Adjust the slider to the exact value shown", params: { target: 10 } },
+            { type: 'slider', title: "Level 55: High Target", description: "Adjust the slider to the exact value shown", params: { target: 90 } },
+            { type: 'slider', title: "Level 56: Mid Target", description: "Adjust the slider to the exact value shown", params: { target: 60 } },
+            { type: 'slider', title: "Level 57: Low Mid Target", description: "Adjust the slider to the exact value shown", params: { target: 40 } },
+            { type: 'slider', title: "Level 58: Quarter Target", description: "Adjust the slider to the exact value shown", params: { target: 25 } },
+            { type: 'slider', title: "Level 59: Three Quarter Target", description: "Adjust the slider to the exact value shown", params: { target: 75 } },
+            { type: 'slider', title: "Level 60: Random Target", description: "Adjust the slider to the exact value shown", params: { target: Math.floor(Math.random() * 100) } },
+            
+            // Level 61-70: Drag and Drop
+            { type: 'drag', title: "Level 61: Shape Match", description: "Drag the shapes to their matching outlines", params: { items: ['🔴', '🔵', '🟡'], targets: ['🔴', '🔵', '🟡'] } },
+            { type: 'drag', title: "Level 62: Animal Match", description: "Drag the animals to their matching outlines", params: { items: ['🐶', '🐱', '🐭'], targets: ['🐶', '🐱', '🐭'] } },
+            { type: 'drag', title: "Level 63: Fruit Match", description: "Drag the fruits to their matching outlines", params: { items: ['🍎', '🍌', '🍒'], targets: ['🍎', '🍌', '🍒'] } },
+            { type: 'drag', title: "Level 64: Vehicle Match", description: "Drag the vehicles to their matching outlines", params: { items: ['🚗', '🚕', '🚙'], targets: ['🚗', '🚕', '🚙'] } },
+            { type: 'drag', title: "Level 65: Emoji Match", description: "Drag the emojis to their matching outlines", params: { items: ['😊', '😂', '❤️'], targets: ['😊', '😂', '❤️'] } },
+            { type: 'drag', title: "Level 66: Number Match", description: "Drag the numbers to their matching outlines", params: { items: [1, 2, 3], targets: [1, 2, 3] } },
+            { type: 'drag', title: "Level 67: Letter Match", description: "Drag the letters to their matching outlines", params: { items: ['A', 'B', 'C'], targets: ['A', 'B', 'C'] } },
+            { type: 'drag', title: "Level 68: Symbol Match", description: "Drag the symbols to their matching outlines", params: { items: ['★', '◆', '●'], targets: ['★', '◆', '●'] } },
+            { type: 'drag', title: "Level 69: Sport Match", description: "Drag the sports to their matching outlines", params: { items: ['⚽', '🏀', '🏈'], targets: ['⚽', '🏀', '🏈'] } },
+            { type: 'drag', title: "Level 70: Food Match", description: "Drag the foods to their matching outlines", params: { items: ['🍕', '🍔', '🍟'], targets: ['🍕', '🍔', '🍟'] } },
+            
+            // Level 71-80: Color Matching
+            { type: 'color', title: "Level 71: Color Match", description: "Select the correct color", params: { target: 'red', options: ['red', 'blue', 'green'] } },
+            { type: 'color', title: "Level 72: Color Match", description: "Select the correct color", params: { target: 'blue', options: ['red', 'blue', 'green'] } },
+            { type: 'color', title: "Level 73: Color Match", description: "Select the correct color", params: { target: 'green', options: ['red', 'blue', 'green'] } },
+            { type: 'color', title: "Level 74: Color Match", description: "Select the correct color", params: { target: 'yellow', options: ['yellow', 'purple', 'orange'] } },
+            { type: 'color', title: "Level 75: Color Match", description: "Select the correct color", params: { target: 'purple', options: ['yellow', 'purple', 'orange'] } },
+            { type: 'color', title: "Level 76: Color Match", description: "Select the correct color", params: { target: 'orange', options: ['yellow', 'purple', 'orange'] } },
+            { type: 'color', title: "Level 77: Color Match", description: "Select the correct color", params: { target: 'pink', options: ['pink', 'brown', 'gray'] } },
+            { type: 'color', title: "Level 78: Color Match", description: "Select the correct color", params: { target: 'brown', options: ['pink', 'brown', 'gray'] } },
+            { type: 'color', title: "Level 79: Color Match", description: "Select the correct color", params: { target: 'gray', options: ['pink', 'brown', 'gray'] } },
+            { type: 'color', title: "Level 80: Color Match", description: "Select the correct color", params: { target: 'cyan', options: ['cyan', 'magenta', 'lime'] } },
+            
+            // Level 81-90: Timing Challenges
+            { type: 'timing', title: "Level 81: Timing Challenge", description: "Press the button when the timer reaches the target", params: { target: 50, duration: 5000 } },
+            { type: 'timing', title: "Level 82: Timing Challenge", description: "Press the button when the timer reaches the target", params: { target: 75, duration: 4000 } },
+            { type: 'timing', title: "Level 83: Timing Challenge", description: "Press the button when the timer reaches the target", params: { target: 25, duration: 6000 } },
+            { type: 'timing', title: "Level 84: Timing Challenge", description: "Press the button when the timer reaches the target", params: { target: 90, duration: 3000 } },
+            { type: 'timing', title: "Level 85: Timing Challenge", description: "Press the button when the timer reaches the target", params: { target: 10, duration: 7000 } },
+            { type: 'timing', title: "Level 86: Timing Challenge", description: "Press the button when the timer reaches the target", params: { target: 60, duration: 4500 } },
+            { type: 'timing', title: "Level 87: Timing Challenge", description: "Press the button when the timer reaches the target", params: { target: 40, duration: 5500 } },
+            { type: 'timing', title: "Level 88: Timing Challenge", description: "Press the button when the timer reaches the target", params: { target: 80, duration: 3500 } },
+            { type: 'timing', title: "Level 89: Timing Challenge", description: "Press the button when the timer reaches the target", params: { target: 20, duration: 6500 } },
+            { type: 'timing', title: "Level 90: Timing Challenge", description: "Press the button when the timer reaches the target", params: { target: 70, duration: 4000 } },
+            
+            // Level 91-100: Logic Puzzles
+            { type: 'logic', title: "Level 91: Logic Puzzle", description: "Select the correct answer", params: { question: "If all Bloops are Razzies and all Razzies are Loppies, then all Bloops are definitely Loppies?", options: ['True', 'False'], answer: 'True' } },
+            { type: 'logic', title: "Level 92: Logic Puzzle", description: "Select the correct answer", params: { question: "Which number should come next? 1, 3, 6, 10, 15, ?", options: ['18', '21', '24'], answer: '21' } },
+            { type: 'logic', title: "Level 93: Logic Puzzle", description: "Select the correct answer", params: { question: "If it takes 5 machines 5 minutes to make 5 widgets, how long does it take 100 machines to make 100 widgets?", options: ['5 minutes', '20 minutes', '100 minutes'], answer: '5 minutes' } },
+            { type: 'logic', title: "Level 94: Logic Puzzle", description: "Select the correct answer", params: { question: "A man lives on the 20th floor. Every morning he takes the elevator down to the ground floor. When he comes home, he takes the elevator to the 10th floor and walks the rest of the way... except on rainy days. Why?", options: ['He likes exercise', 'The elevator is broken', 'He is too short to reach the button'], answer: 'He is too short to reach the button' } },
+            { type: 'logic', title: "Level 95: Logic Puzzle", description: "Select the correct answer", params: { question: "What comes next in the sequence? O, T, T, F, F, ?", options: ['S', 'E', 'N'], answer: 'S' } },
+            { type: 'logic', title: "Level 96: Logic Puzzle", description: "Select the correct answer", params: { question: "If you have me, you want to share me. If you share me, you don't have me. What am I?", options: ['Money', 'Secret', 'Food'], answer: 'Secret' } },
+            { type: 'logic', title: "Level 97: Logic Puzzle", description: "Select the correct answer", params: { question: "What is always in front of you but can't be seen?", options: ['Air', 'Future', 'Nose'], answer: 'Future' } },
+            { type: 'logic', title: "Level 98: Logic Puzzle", description: "Select the correct answer", params: { question: "The more you take, the more you leave behind. What am I?", options: ['Footsteps', 'Memories', 'Time'], answer: 'Footsteps' } },
+            { type: 'logic', title: "Level 99: Logic Puzzle", description: "Select the correct answer", params: { question: "What has keys but can't open locks?", options: ['Piano', 'Map', 'Keyboard'], answer: 'Piano' } },
+            { type: 'logic', title: "Level 100: Logic Puzzle", description: "Select the correct answer", params: { question: "I speak without a mouth and hear without ears. I have no body, but I come alive with the wind. What am I?", options: ['Echo', 'Ghost', 'Music'], answer: 'Echo' } }
+        ];
+
+        // Initialize Game
+        function initGame() {
+            // Load saved progress
+            const savedProgress = localStorage.getItem('puzzleBoxProgress');
+            if (savedProgress) {
+                const progress = JSON.parse(savedProgress);
+                currentLevel = progress.currentLevel || 1;
+                completedLevels = progress.completedLevels || [];
+                gameState = progress.gameState || gameState;
+            }
+            
+            // Update HUD
+            updateHUD();
+            
+            // Generate level grid
+            generateLevelGrid();
+            
+            // Load current level
+            loadLevel(currentLevel);
+            
+            // Start background music
+            if (soundEnabled) {
+                backgroundMusic.play().catch(e => console.log("Audio play failed:", e));
+            }
+            
+            // Add event listeners
+            nextBtn.addEventListener('click', () => {
+                if (currentLevel < 100) {
+                    currentLevel++;
+                    loadLevel(currentLevel);
+                } else {
+                    showNotification("Congratulations! You've completed all levels!");
+                    speak("Congratulations! You've completed all levels!");
+                }
+            });
+            
+            hintBtn.addEventListener('click', showHint);
+            resetBtn.addEventListener('click', () => loadLevel(currentLevel));
+            menuBtn.addEventListener('click', () => levelSelector.style.display = 'flex');
+            closeMenuBtn.addEventListener('click', () => levelSelector.style.display = 'none');
+            
+            toggleSoundBtn.addEventListener('click', () => {
+                soundEnabled = !soundEnabled;
+                toggleSoundBtn.textContent = soundEnabled ? "🔊" : "🔇";
+                soundStatus.textContent = `Sound: ${soundEnabled ? 'ON' : 'OFF'}`;
+                
+                if (soundEnabled) {
+                    backgroundMusic.play().catch(e => console.log("Audio play failed:", e));
+                } else {
+                    backgroundMusic.pause();
+                }
+            });
+            
+            toggleSpeechBtn.addEventListener('click', () => {
+                speechEnabled = !speechEnabled;
+                toggleSpeechBtn.textContent = speechEnabled ? "🗣️" : "🤐";
+            });
+        }
+
+        // Update HUD Elements
+        function updateHUD() {
+            document.getElementById('health-bar').style.width = `${gameState.health}%`;
+            document.getElementById('health-text').textContent = gameState.health;
+            
+            document.getElementById('stamina-bar').style.width = `${gameState.stamina}%`;
+            document.getElementById('stamina-text').textContent = gameState.stamina;
+            
+            document.getElementById('mana-bar').style.width = `${gameState.mana}%`;
+            document.getElementById('mana-text').textContent = gameState.mana;
+            
+            document.getElementById('xp-bar').style.width = `${gameState.xp % 100}%`;
+            document.getElementById('level-text').textContent = `Lvl ${gameState.level}`;
+        }
+
+        // Generate Level Grid
+        function generateLevelGrid() {
+            levelGrid.innerHTML = '';
+            for (let i = 1; i <= 100; i++) {
+                const levelBox = document.createElement('div');
+                levelBox.className = 'level-box';
+                levelBox.textContent = i;
+                
+                if (completedLevels.includes(i)) {
+                    levelBox.classList.add('completed');
+                }
+                
+                if (i === currentLevel) {
+                    levelBox.classList.add('current');
+                }
+                
+                levelBox.addEventListener('click', () => {
+                    currentLevel = i;
+                    loadLevel(i);
+                    levelSelector.style.display = 'none';
+                });
+                
+                levelGrid.appendChild(levelBox);
+            }
+        }
+
+        // Load Level
+        function loadLevel(level) {
+            // Save progress
+            saveProgress();
+            
+            // Update current level indicator
+            document.querySelectorAll('.level-box').forEach(box => {
+                box.classList.remove('current');
+                if (parseInt(box.textContent) === level) {
+                    box.classList.add('current');
+                }
+            });
+            
+            // Reset UI
+            nextBtn.style.display = 'none';
+            puzzleContainer.innerHTML = '';
+            
+            // Get level configuration
+            const levelConfig = levels[level - 1];
+            levelTitle.textContent = levelConfig.title;
+            levelDescription.textContent = levelConfig.description;
+            objectiveText.textContent = "Complete the puzzle";
+            
+            // Load puzzle based on type
+            switch(levelConfig.type) {
+                case 'sequence':
+                    loadSequencePuzzle(levelConfig.params);
+                    break;
+                case 'memory':
+                    loadMemoryPuzzle(levelConfig.params);
+                    break;
+                case 'math':
+                    loadMathPuzzle(levelConfig.params);
+                    break;
+                case 'word':
+                    loadWordPuzzle(levelConfig.params);
+                    break;
+                case 'pattern':
+                    loadPatternPuzzle(levelConfig.params);
+                    break;
+                case 'slider':
+                    loadSliderPuzzle(levelConfig.params);
+                    break;
+                case 'drag':
+                    loadDragPuzzle(levelConfig.params);
+                    break;
+                case 'color':
+                    loadColorPuzzle(levelConfig.params);
+                    break;
+                case 'timing':
+                    loadTimingPuzzle(levelConfig.params);
+                    break;
+                case 'logic':
+                    loadLogicPuzzle(levelConfig.params);
+                    break;
+            }
+            
+            // Announce level
+            speak(`Level ${level}: ${levelConfig.title}`);
+        }
+
+        // Sequence Puzzle
+        function loadSequencePuzzle(params) {
+            const { sequence, buttons } = params;
+            let currentStep = 0;
+            
+            const buttonGrid = document.createElement('div');
+            buttonGrid.className = 'button-grid';
+            
+            for (let i = 0; i < buttons; i++) {
+                const button = document.createElement('button');
+                button.className = 'puzzle-button';
+                
+                if (typeof sequence[i] === 'number') {
+                    button.textContent = i + 1;
+                } else {
+                    button.textContent = sequence[i] || String.fromCharCode(65 + i);
+                }
+                
+                button.addEventListener('click', () => {
+                    const buttonValue = typeof sequence[i] === 'number' ? i + 1 : sequence[i] || String.fromCharCode(65 + i);
+                    
+                    if (buttonValue === sequence[currentStep]) {
+                        button.classList.add('correct');
+                        currentStep++;
+                        playSound('correct');
+                        
+                        if (currentStep === sequence.length) {
+                            levelComplete();
+                        }
+                    } else {
+                        button.classList.add('incorrect');
+                        playSound('incorrect');
+                        gameState.health -= 10;
+                        updateHUD();
+                        
+                        setTimeout(() => {
+                            button.classList.remove('incorrect');
+                        }, 500);
+                    }
+                });
+                
+                buttonGrid.appendChild(button);
+            }
+            
+            puzzleContainer.appendChild(buttonGrid);
+        }
+
+        // Memory Puzzle
+        function loadMemoryPuzzle(params) {
+            const { pairs, symbols } = params;
+            const cards = [...symbols, ...symbols];
+            let flippedCards = [];
+            let matchedPairs = 0;
+            
+            // Shuffle cards
+            for (let i = cards.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [cards[i], cards[j]] = [cards[j], cards[i]];
+            }
+            
+            const cardGrid = document.createElement('div');
+            cardGrid.className = 'button-grid';
+            cardGrid.style.gridTemplateColumns = `repeat(${Math.ceil(Math.sqrt(cards.length))}, 1fr)`;
+            
+            cards.forEach((symbol, index) => {
+                const card = document.createElement('div');
+                card.className = 'memory-card';
+                card.dataset.symbol = symbol;
+                card.dataset.index = index;
+                
+                const cardFront = document.createElement('div');
+                cardFront.className = 'memory-card-front';
+                cardFront.textContent = '?';
+                
+                const cardBack = document.createElement('div');
+                cardBack.className = 'memory-card-back';
+                cardBack.textContent = symbol;
+                
+                card.appendChild(cardFront);
+                card.appendChild(cardBack);
+                
+                card.addEventListener('click', () => {
+                    if (flippedCards.length < 2 && !card.classList.contains('flipped') && !card.classList.contains('matched')) {
+                        card.classList.add('flipped');
+                        flippedCards.push(card);
+                        
+                        if (flippedCards.length === 2) {
+                            const [card1, card2] = flippedCards;
+                            
+                            if (card1.dataset.symbol === card2.dataset.symbol) {
+                                card1.classList.add('matched');
+                                card2.classList.add('matched');
+                                matchedPairs++;
+                                playSound('correct');
+                                
+                                if (matchedPairs === symbols.length) {
+                                    levelComplete();
+                                }
+                                
+                                flippedCards = [];
+                            } else {
+                                playSound('incorrect');
+                                gameState.stamina -= 5;
+                                updateHUD();
+                                
+                                setTimeout(() => {
+                                    card1.classList.remove('flipped');
+                                    card2.classList.remove('flipped');
+                                    flippedCards = [];
+                                }, 1000);
+                            }
+                        }
+                    }
+                });
+                
+                cardGrid.appendChild(card);
+            });
+            
+            puzzleContainer.appendChild(cardGrid);
+        }
+
+        // Math Puzzle
+        function loadMathPuzzle(params) {
+            const { problem, answer } = params;
+            
+            const problemDisplay = document.createElement('div');
+            problemDisplay.className = 'math-problem';
+            problemDisplay.textContent = `${problem} = ?`;
+            
+            const answerInput = document.createElement('input');
+            answerInput.className = 'answer-input';
+            answerInput.type = 'number';
+            answerInput.placeholder = 'Answer';
+            
+            const submitBtn = document.createElement('button');
+            submitBtn.className = 'btn btn-primary';
+            submitBtn.textContent = 'Submit';
+            submitBtn.style.marginTop = '20px';
+            
+            submitBtn.addEventListener('click', () => {
+                const userAnswer = parseInt(answerInput.value);
+                
+                if (userAnswer === answer) {
+                    playSound('correct');
+                    levelComplete();
+                } else {
+                    playSound('incorrect');
+                    gameState.mana -= 10;
+                    updateHUD();
+                    answerInput.value = '';
+                }
+            });
+            
+            puzzleContainer.appendChild(problemDisplay);
+            puzzleContainer.appendChild(answerInput);
+            puzzleContainer.appendChild(submitBtn);
+        }
+
+        // Word Puzzle
+        function loadWordPuzzle(params) {
+            const { word, scrambled, grid } = params;
+            
+            if (scrambled) {
+                // Unscramble word
+                const scrambledDisplay = document.createElement('div');
+                scrambledDisplay.className = 'math-problem';
+                scrambledDisplay.textContent = `Unscramble: ${scrambled}`;
+                
+                const answerInput = document.createElement('input');
+                answerInput.className = 'answer-input';
+                answerInput.placeholder = 'Answer';
+                
+                const submitBtn = document.createElement('button');
+                submitBtn.className = 'btn btn-primary';
+                submitBtn.textContent = 'Submit';
+                submitBtn.style.marginTop = '20px';
+                
+                submitBtn.addEventListener('click', () => {
+                    const userAnswer = answerInput.value.toUpperCase();
+                    
+                    if (userAnswer === word) {
+                        playSound('correct');
+                        levelComplete();
+                    } else {
+                        playSound('incorrect');
+                        gameState.mana -= 10;
+                        updateHUD();
+                        answerInput.value = '';
+                    }
+                });
+                
+                puzzleContainer.appendChild(scrambledDisplay);
+                puzzleContainer.appendChild(answerInput);
+                puzzleContainer.appendChild(submitBtn);
+            } else if (grid) {
+                // Word search
+                const instruction = document.createElement('div');
+                instruction.className = 'math-problem';
+                instruction.textContent = `Find the word: ${word}`;
+                
+                const wordGrid = document.createElement('div');
+                wordGrid.className = 'word-grid';
+                wordGrid.style.gridTemplateColumns = `repeat(${Math.ceil(Math.sqrt(grid.length))}, 1fr)`;
+                
+                let selectedCells = [];
+                let selectedWord = '';
+                
+                grid.forEach((letter, index) => {
+                    const cell = document.createElement('div');
+                    cell.className = 'word-cell';
+                    cell.textContent = letter;
+                    cell.dataset.index = index;
+                    
+                    cell.addEventListener('click', () => {
+                        if (selectedCells.includes(index)) {
+                            // Deselect cell
+                            selectedCells = selectedCells.filter(i => i !== index);
+                            selectedWord = selectedWord.replace(letter, '');
+                            cell.classList.remove('selected');
+                        } else {
+                            // Select cell
+                            selectedCells.push(index);
+                            selectedWord += letter;
+                            cell.classList.add('selected');
+                            
+                            if (selectedWord === word) {
+                                playSound('correct');
+                                levelComplete();
+                            } else if (selectedWord.length >= word.length) {
+                                // Reset if too long
+                                selectedCells = [];
+                                selectedWord = '';
+                                document.querySelectorAll('.word-cell').forEach(c => c.classList.remove('selected'));
+                            }
+                        }
+                    });
+                    
+                    wordGrid.appendChild(cell);
+                });
+                
+                puzzleContainer.appendChild(instruction);
+                puzzleContainer.appendChild(wordGrid);
+            }
+        }
+
+        // Pattern Puzzle
+        function loadPatternPuzzle(params) {
+            const { pattern } = params;
+            const patternSize = pattern.length;
+            
+            // Display pattern
+            const patternDisplay = document.createElement('div');
+            patternDisplay.style.marginBottom = '20px';
+            
+            const patternGrid = document.createElement('div');
+            patternGrid.className = 'button-grid';
+            patternGrid.style.gridTemplateColumns = `repeat(${patternSize}, 1fr)`;
+            
+            for (let i = 0; i < patternSize; i++) {
+                for (let j = 0; j < patternSize; j++) {
+                    const cell = document.createElement('div');
+                    cell.style.width = '50px';
+                    cell.style.height = '50px';
+                    cell.style.borderRadius = '8px';
+                    cell.style.background = pattern[i][j] ? '#ffcc00' : '#333';
+                    patternGrid.appendChild(cell);
+                }
+            }
+            
+            patternDisplay.appendChild(patternGrid);
+            
+            // Create interactive grid
+            const interactiveGrid = document.createElement('div');
+            interactiveGrid.className = 'button-grid';
+            interactiveGrid.style.gridTemplateColumns = `repeat(${patternSize}, 1fr)`;
+            
+            const userPattern = [];
+            for (let i = 0; i < patternSize; i++) {
+                userPattern[i] = [];
+                for (let j = 0; j < patternSize; j++) {
+                    userPattern[i][j] = false;
+                    
+                    const cell = document.createElement('button');
+                    cell.className = 'puzzle-button';
+                    cell.style.width = '50px';
+                    cell.style.height = '50px';
+                    cell.style.background = '#333';
+                    
+                    cell.addEventListener('click', () => {
+                        userPattern[i][j] = !userPattern[i][j];
+                        cell.style.background = userPattern[i][j] ? '#ffcc00' : '#333';
+                        
+                        // Check if pattern matches
+                        let matches = true;
+                        for (let x = 0; x < patternSize; x++) {
+                            for (let y = 0; y < patternSize; y++) {
+                                if (pattern[x][y] !== userPattern[x][y]) {
+                                    matches = false;
+                                    break;
+                                }
+                            }
+                            if (!matches) break;
+                        }
+                        
+                        if (matches) {
+                            playSound('correct');
+                            levelComplete();
+                        }
+                    });
+                    
+                    interactiveGrid.appendChild(cell);
+                }
+            }
+            
+            puzzleContainer.appendChild(patternDisplay);
+            puzzleContainer.appendChild(interactiveGrid);
+        }
+
+        // Slider Puzzle
+        function loadSliderPuzzle(params) {
+            const { target } = params;
+            let currentValue = 50;
+            
+            const sliderContainer = document.createElement('div');
+            sliderContainer.className = 'slider-container';
+            
+            const targetDisplay = document.createElement('div');
+            targetDisplay.textContent = `Target: ${target}`;
+            targetDisplay.style.textAlign = 'center';
+            targetDisplay.style.marginBottom = '10px';
+            targetDisplay.style.fontSize = '1.5rem';
+            
+            const slider = document.createElement('input');
+            slider.className = 'slider';
+            slider.type = 'range';
+            slider.min = '0';
+            slider.max = '100';
+            slider.value = currentValue;
+            
+            const valueDisplay = document.createElement('div');
+            valueDisplay.className = 'slider-value';
+            valueDisplay.textContent = currentValue;
+            
+            slider.addEventListener('input', () => {
+                currentValue = parseInt(slider.value);
+                valueDisplay.textContent = currentValue;
+                
+                if (currentValue === target) {
+                    slider.style.background = 'linear-gradient(90deg, #4CAF50, #2E7D32)';
+                    setTimeout(() => {
+                        levelComplete();
+                    }, 500);
+                } else {
+                    slider.style.background = '#333';
+                }
+            });
+            
+            sliderContainer.appendChild(targetDisplay);
+            sliderContainer.appendChild(slider);
+            sliderContainer.appendChild(valueDisplay);
+            
+            puzzleContainer.appendChild(sliderContainer);
+        }
+
+        // Drag Puzzle
+        function loadDragPuzzle(params) {
+            const { items, targets } = params;
+            let matchedItems = 0;
+            
+            // Shuffle items
+            const shuffledItems = [...items];
+            for (let i = shuffledItems.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffledItems[i], shuffledItems[j]] = [shuffledItems[j], shuffledItems[i]];
+            }
+            
+            const dragContainer = document.createElement('div');
+            dragContainer.className = 'drag-container';
+            
+            const dragItemsContainer = document.createElement('div');
+            dragItemsContainer.style.display = 'flex';
+            dragItemsContainer.style.gap = '15px';
+            dragItemsContainer.style.flexWrap = 'wrap';
+            dragItemsContainer.style.justifyContent = 'center';
+            
+            const dropZonesContainer = document.createElement('div');
+            dropZonesContainer.style.display = 'flex';
+            dropZonesContainer.style.gap = '15px';
+            dropZonesContainer.style.flexWrap = 'wrap';
+            dropZonesContainer.style.justifyContent = 'center';
+            
+            // Create drag items
+            shuffledItems.forEach((item, index) => {
+                const dragItem = document.createElement('div');
+                dragItem.className = 'drag-item';
+                dragItem.textContent = item;
+                dragItem.draggable = true;
+                dragItem.dataset.item = item;
+                
+                dragItem.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData('text/plain', item);
+                });
+                
+                dragItemsContainer.appendChild(dragItem);
+            });
+            
+            // Create drop zones
+            targets.forEach((target, index) => {
+                const dropZone = document.createElement('div');
+                dropZone.className = 'drop-zone';
+                dropZone.textContent = '?';
+                dropZone.dataset.target = target;
+                
+                dropZone.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    dropZone.classList.add('hover');
+                });
+                
+                dropZone.addEventListener('dragleave', () => {
+                    dropZone.classList.remove('hover');
+                });
+                
+                dropZone.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    dropZone.classList.remove('hover');
+                    
+                    const draggedItem = e.dataTransfer.getData('text/plain');
+                    
+                    if (draggedItem === dropZone.dataset.target) {
+                        dropZone.textContent = draggedItem;
+                        dropZone.classList.add('correct');
+                        matchedItems++;
+                        playSound('correct');
+                        
+                        // Remove the dragged item
+                        const dragItems = document.querySelectorAll('.drag-item');
+                        dragItems.forEach(item => {
+                            if (item.textContent === draggedItem) {
+                                item.style.visibility = 'hidden';
+                            }
+                        });
+                        
+                        if (matchedItems === targets.length) {
+                            levelComplete();
+                        }
+                    } else {
+                        playSound('incorrect');
+                        gameState.mana -= 10;
+                        updateHUD();
+                    }
+                });
+                
+                dropZonesContainer.appendChild(dropZone);
+            });
+            
+            dragContainer.appendChild(dragItemsContainer);
+            dragContainer.appendChild(dropZonesContainer);
+            
+            puzzleContainer.appendChild(dragContainer);
+        }
+
+        // Color Puzzle
+        function loadColorPuzzle(params) {
+            const { target, options } = params;
+            
+            const instruction = document.createElement('div');
+            instruction.className = 'math-problem';
+            instruction.textContent = `Select the color: ${target}`;
+            
+            const colorPicker = document.createElement('div');
+            colorPicker.className = 'color-picker';
+            
+            options.forEach((color, index) => {
+                const colorOption = document.createElement('div');
+                colorOption.className = 'color-option';
+                colorOption.style.background = color;
+                colorOption.dataset.color = color;
+                
+                colorOption.addEventListener('click', () => {
+                    document.querySelectorAll('.color-option').forEach(opt => opt.classList.remove('selected'));
+                    colorOption.classList.add('selected');
+                    
+                    if (color === target) {
+                        playSound('correct');
+                        levelComplete();
+                    } else {
+                        playSound('incorrect');
+                        gameState.health -= 10;
+                        updateHUD();
+                    }
+                });
+                
+                colorPicker.appendChild(colorOption);
+            });
+            
+            puzzleContainer.appendChild(instruction);
+            puzzleContainer.appendChild(colorPicker);
+        }
+
+        // Timing Puzzle
+        function loadTimingPuzzle(params) {
+            const { target, duration } = params;
+            let startTime = null;
+            let timerInterval = null;
+            let currentValue = 0;
+            
+            const instruction = document.createElement('div');
+            instruction.className = 'math-problem';
+            instruction.textContent = `Press the button when the timer reaches ${target}`;
+            
+            const timerBar = document.createElement('div');
+            timerBar.className = 'timer-bar';
+            
+            const timerFill = document.createElement('div');
+            timerFill.className = 'timer-fill';
+            timerBar.appendChild(timerFill);
+            
+            const timerDisplay = document.createElement('div');
+            timerDisplay.className = 'slider-value';
+            timerDisplay.textContent = '0';
+            
+            const actionButton = document.createElement('button');
+            actionButton.className = 'btn btn-primary';
+            actionButton.textContent = 'Press Here';
+            actionButton.style.marginTop = '20px';
+            actionButton.disabled = true;
+            
+            function startTimer() {
+                startTime = Date.now();
+                actionButton.disabled = false;
+                
+                timerInterval = setInterval(() => {
+                    const elapsed = Date.now() - startTime;
+                    currentValue = Math.min(100, Math.floor((elapsed / duration) * 100));
+                    
+                    timerFill.style.width = `${currentValue}%`;
+                    timerDisplay.textContent = currentValue;
+                    
+                    if (currentValue >= 100) {
+                        clearInterval(timerInterval);
+                        actionButton.disabled = true;
+                        playSound('incorrect');
+                        gameState.stamina -= 15;
+                        updateHUD();
+                        
+                        setTimeout(() => {
+                            resetTimer();
+                        }, 2000);
+                    }
+                }, 50);
+            }
+            
+            function resetTimer() {
+                clearInterval(timerInterval);
+                currentValue = 0;
+                timerFill.style.width = '0%';
+                timerDisplay.textContent = '0';
+                actionButton.disabled = true;
+                
+                setTimeout(() => {
+                    startTimer();
+                }, 1000);
+            }
+            
+            actionButton.addEventListener('click', () => {
+                clearInterval(timerInterval);
+                
+                if (Math.abs(currentValue - target) <= 5) {
+                    playSound('correct');
+                    levelComplete();
+                } else {
+                    playSound('incorrect');
+                    gameState.health -= 15;
+                    updateHUD();
+                    
+                    setTimeout(() => {
+                        resetTimer();
+                    }, 2000);
+                }
+            });
+            
+            puzzleContainer.appendChild(instruction);
+            puzzleContainer.appendChild(timerBar);
+            puzzleContainer.appendChild(timerDisplay);
+            puzzleContainer.appendChild(actionButton);
+            
+            // Start the timer after a short delay
+            setTimeout(() => {
+                startTimer();
+            }, 1000);
+        }
+
+        // Logic Puzzle
+        function loadLogicPuzzle(params) {
+            const { question, options, answer } = params;
+            
+            const questionDisplay = document.createElement('div');
+            questionDisplay.className = 'math-problem';
+            questionDisplay.textContent = question;
+            
+            const optionsContainer = document.createElement('div');
+            optionsContainer.className = 'logic-options';
+            
+            options.forEach((option, index) => {
+                const optionDiv = document.createElement('div');
+                optionDiv.className = 'logic-option';
+                optionDiv.textContent = option;
+                
+                optionDiv.addEventListener('click', () => {
+                    document.querySelectorAll('.logic-option').forEach(opt => opt.classList.remove('selected'));
+                    optionDiv.classList.add('selected');
+                    
+                    if (option === answer) {
+                        playSound('correct');
+                        levelComplete();
+                    } else {
+                        playSound('incorrect');
+                        gameState.mana -= 15;
+                        updateHUD();
+                    }
+                });
+                
+                optionsContainer.appendChild(optionDiv);
+            });
+            
+            puzzleContainer.appendChild(questionDisplay);
+            puzzleContainer.appendChild(optionsContainer);
+        }
+
+        // Level Complete
+        function levelComplete() {
+            playSound('complete');
+            
+            // Mark level as completed
+            if (!completedLevels.includes(currentLevel)) {
+                completedLevels.push(currentLevel);
+                
+                // Update level grid
+                const levelBoxes = document.querySelectorAll('.level-box');
+                levelBoxes.forEach(box => {
+                    if (parseInt(box.textContent) === currentLevel) {
+                        box.classList.add('completed');
+                    }
+                });
+            }
+            
+            // Update game state
+            gameState.xp += 10;
+            if (gameState.xp >= 100) {
+                gameState.xp = gameState.xp % 100;
+                gameState.level++;
+            }
+            gameState.health = Math.min(100, gameState.health + 5);
+            gameState.stamina = Math.min(100, gameState.stamina + 10);
+            gameState.mana = Math.min(100, gameState.mana + 10);
+            updateHUD();
+            
+            // Show next button
+            nextBtn.style.display = 'inline-block';
+            
+            // Show notification
+            showNotification(`Level ${currentLevel} Complete!`);
+            speak(`Level ${currentLevel} Complete!`);
+            
+            // Save progress
+            saveProgress();
+        }
+
+        // Show Hint
+        function showHint() {
+            const levelConfig = levels[currentLevel - 1];
+            let hintText = "";
+            
+            switch(levelConfig.type) {
+                case 'sequence':
+                    hintText = "Press the buttons in the exact order shown in the description.";
+                    break;
+                case 'memory':
+                    hintText = "Try to remember where each symbol is located. Match pairs of identical symbols.";
+                    break;
+                case 'math':
+                    hintText = "Carefully calculate the answer. Double-check your work before submitting.";
+                    break;
+                case 'word':
+                    if (levelConfig.params.scrambled) {
+                        hintText = "Look for common letter patterns and try rearranging the letters.";
+                    } else {
+                        hintText = "Look for the word hidden in the grid. Click letters to select them.";
+                    }
+                    break;
+                case 'pattern':
+                    hintText = "Look carefully at the pattern above and recreate it exactly in the grid below.";
+                    break;
+                case 'slider':
+                    hintText = "Move the slider slowly until you reach the exact target value.";
+                    break;
+                case 'drag':
+                    hintText = "Drag each item to the matching target. Pay attention to the details.";
+                    break;
+                case 'color':
+                    hintText = "Select the color that matches the name shown in the instruction.";
+                    break;
+                case 'timing':
+                    hintText = "Watch the timer carefully and press the button when it reaches the target value.";
+                    break;
+                case 'logic':
+                    hintText = "Think carefully about the question. Consider all possibilities before choosing.";
+                    break;
+            }
+            
+            showNotification(hintText);
+            speak(hintText);
+            
+            // Deduct mana for using hint
+            gameState.mana = Math.max(0, gameState.mana - 5);
+            updateHUD();
+        }
+
+        // Show Notification
+        function showNotification(message) {
+            notification.textContent = message;
+            notification.classList.add('show');
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+
+        // Play Sound
+        function playSound(type) {
+            if (!soundEnabled) return;
+            
+            try {
+                switch(type) {
+                    case 'correct':
+                        correctSound.currentTime = 0;
+                        correctSound.play();
+                        break;
+                    case 'incorrect':
+                        incorrectSound.currentTime = 0;
+                        incorrectSound.play();
+                        break;
+                    case 'complete':
+                        completeSound.currentTime = 0;
+                        completeSound.play();
+                        break;
+                }
+            } catch (e) {
+                console.log("Sound play failed:", e);
+            }
+        }
+
+        // Text-to-Speech
+        function speak(text) {
+            if (!speechEnabled || !('speechSynthesis' in window)) return;
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.rate = 1;
+            utterance.pitch = 1;
+            utterance.volume = 0.8;
+            
+            speechSynthesis.speak(utterance);
+        }
+
+        // Save Progress
+        function saveProgress() {
+            const progress = {
+                currentLevel,
+                completedLevels,
+                gameState
+            };
+            localStorage.setItem('puzzleBoxProgress', JSON.stringify(progress));
+        }
+
+        // Initialize game when page loads
+        window.addEventListener('load', initGame);
+    </script>
+</body>
+</html>
